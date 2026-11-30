@@ -74,7 +74,7 @@ public class SlayerTrackerPlugin extends Plugin {
             boolean dirty=ledger.update(s,evidence.sample(old,s),skipMessage);skipMessage=false;
             if(old!=null && old.active() && (!s.active() || !old.key.equals(s.key))) dead.clear();
             if(dirty)save();
-            if(dirty||old==null||!old.key.equals(s.key)||old.remaining!=s.remaining||old.total!=s.total||old.points!=s.points)publish(null);
+            if(dirty||old==null||!old.key.equals(s.key)||old.remaining!=s.remaining||old.total!=s.total||old.points!=s.points||old.normal!=s.normal)publish(null);
         } catch(RuntimeException ex){fault="Tracking stopped — unable to read or save data";publish(fault);}
     }
     private Ledger.Sample sample(){

@@ -5,7 +5,7 @@ repositories {
     maven { url = 'https://repo.runelite.net'; content { includeGroupByRegex('net\\.runelite.*') } }
     mavenCentral()
 }
-def runeLiteVersion = providers.gradleProperty('runeLiteVersion').getOrElse('1.13.7')
+def runeLiteVersion = providers.gradleProperty('runeLiteVersion').getOrElse('latest.release')
 dependencies {
     compileOnly "net.runelite:client:${runeLiteVersion}"
     testImplementation "net.runelite:client:${runeLiteVersion}"
