@@ -12,6 +12,16 @@ class KillEvidenceTest {
         assertEquals(List.of("bear"),e.sample(old,sample("bears",10,110)));
         assertTrue(e.sample(old,sample("bears",10,110)).isEmpty());
     }
+    @Test void priorPlayerDamageCanSupportDeathWithoutPlayerFinishingHitsplat(){
+        KillEvidence e=new KillEvidence();Object npc=new Object();Ledger.Sample old=sample("mutated zygomites",10,100);
+        e.damage(npc);e.sample(old,old);e.death(npc,"zygomite",old.key);
+        assertEquals(List.of("zygomite"),e.sample(old,sample("mutated zygomites",9,165)));
+    }
+    @Test void twoTaskCreditsDoNotBecomeTwoMonsterDeaths(){
+        KillEvidence e=new KillEvidence();Object dusk=new Object();Ledger.Sample old=sample("gargoyles",10,100);
+        e.damage(dusk);e.death(dusk,"dusk",old.key);
+        assertEquals(List.of("dusk"),e.sample(old,sample("gargoyles",8,200)));
+    }
     @Test void multipleDeathsAreAmbiguous(){
         KillEvidence e=new KillEvidence();Object a=new Object(),b=new Object();Ledger.Sample old=sample("bears",10,100);
         e.damage(a);e.damage(b);e.death(a,"bear","bears");e.death(b,"bear","bears");
