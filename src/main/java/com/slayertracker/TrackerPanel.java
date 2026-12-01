@@ -27,7 +27,7 @@ final class TrackerPanel extends PluginPanel {
     private Ledger.Data data;private Ledger.Sample sample;private Ledger.Stats active;private String status;private long token=-1;private String lastSignature="";
     TrackerPanel(SlayerTrackerPlugin plugin,Icon slayerIcon){
         super(false);this.plugin=plugin;this.slayerIcon=slayerIcon;setLayout(new BorderLayout());setBackground(BG);
-        JPanel top=new JPanel();top.setBackground(BG);top.setBorder(new EmptyBorder(8,7,4,7));top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));JLabel title=label("Slayer Tracker",GOLD,true);title.setHorizontalAlignment(SwingConstants.CENTER);title.setAlignmentX(Component.CENTER_ALIGNMENT);title.setMaximumSize(new Dimension(Integer.MAX_VALUE,title.getPreferredSize().height));top.add(title);top.add(Box.createVerticalStrut(5));top.add(createTabs());top.add(searchGap);top.add(search);search.setToolTipText("Search assignments");sortLabel.setLabelFor(sort);sortLabel.setHorizontalAlignment(SwingConstants.CENTER);sortLabel.setBorder(new EmptyBorder(5,0,0,0));sortLabel.setAlignmentX(Component.CENTER_ALIGNMENT);sortLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE,sortLabel.getPreferredSize().height));top.add(sortLabel);top.add(sort);
+        JPanel top=new JPanel();top.setBackground(BG);top.setBorder(new EmptyBorder(8,7,4,7));top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));JLabel title=label("Slayer Tracker",GOLD,true);title.setIcon(titleIcon());title.setIconTextGap(8);title.setHorizontalAlignment(SwingConstants.CENTER);title.setAlignmentX(Component.CENTER_ALIGNMENT);title.setMaximumSize(new Dimension(Integer.MAX_VALUE,title.getPreferredSize().height));top.add(title);top.add(Box.createVerticalStrut(5));top.add(createTabs());top.add(searchGap);top.add(search);search.setToolTipText("Search assignments");sortLabel.setLabelFor(sort);sortLabel.setHorizontalAlignment(SwingConstants.CENTER);sortLabel.setBorder(new EmptyBorder(5,0,0,0));sortLabel.setAlignmentX(Component.CENTER_ALIGNMENT);sortLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE,sortLabel.getPreferredSize().height));top.add(sortLabel);top.add(sort);
         add(top,BorderLayout.NORTH);
         cards.setLayout(new BoxLayout(cards,BoxLayout.Y_AXIS));cards.setBackground(BG);cards.setBorder(new EmptyBorder(10,7,12,7));JScrollPane scroll=new JScrollPane(cards);scroll.setBorder(null);scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);scroll.getViewport().setBackground(BG);scroll.getVerticalScrollBar().setUI(new TrackerScrollBarUI());scroll.getVerticalScrollBar().setPreferredSize(new Dimension(8,0));scroll.getVerticalScrollBar().setUnitIncrement(16);add(scroll,BorderLayout.CENTER);
         applyControlFonts(top);
@@ -41,6 +41,27 @@ final class TrackerPanel extends PluginPanel {
         @Override protected void paintComponent(Graphics graphics){Graphics2D g=(Graphics2D)graphics.create();try{ButtonModel model=getModel();g.setColor(model.isSelected()?TAB_IDLE:model.isEnabled()&&model.isRollover()?TAB_HOVER:TAB_IDLE);g.fillRect(0,0,getWidth(),getHeight());g.setColor(TAB_BORDER);g.drawRect(0,0,getWidth()-1,getHeight()-1);if(model.isSelected()){g.setColor(GOLD);g.fillRect(1,getHeight()-2,Math.max(0,getWidth()-2),1);}}finally{g.dispose();}super.paintComponent(graphics);}
     }
     void showData(Ledger.Data d,Ledger.Sample s,Ledger.Stats active,String msg,long token){if(this.token!=token){expanded.clear();expanded.add("@current");lastSignature="";}this.token=token;data=d;sample=s;this.active=active;status=msg;String sig=msg+"|"+(d==null?"":plugin.serializeData(d))+"|"+(s==null?"":s.key+":"+s.remaining+":"+s.total+":"+s.points+":"+s.normal);if(!sig.equals(lastSignature)){lastSignature=sig;render();}}
+    private static Icon titleIcon(){
+        final String[] pixels={
+            ".......##.......",
+            "......#..#......",
+            "..#...#..#...#..",
+            ".#.#..#..#..#.#.",
+            ".#..##....##..#.",
+            "#..............#",
+            "#..##########..#",
+            "#..#........#..#",
+            ".#.#.##..##.#.#.",
+            ".#.#.##..##.#.#.",
+            ".#.#....#...#.#.",
+            ".#..########..#.",
+            ".#...#.#.#....#.",
+            "..#..#.#.#...#..",
+            "................",
+            "................"
+        };
+        return new Icon(){public int getIconWidth(){return 16;}public int getIconHeight(){return 16;}public void paintIcon(Component c,Graphics g,int x,int y){Graphics copy=g.create();try{copy.setColor(new Color(223,187,117));for(int row=0;row<pixels.length;row++)for(int col=0;col<pixels[row].length();col++)if(pixels[row].charAt(col)=='#')copy.fillRect(x+col,y+row,1,1);}finally{copy.dispose();}}};
+    }
     private static JLabel label(String s,Color color,boolean bold){JLabel l=new JLabel(s);l.setForeground(color);l.setFont(bold?FontManager.getRunescapeBoldFont():FontManager.getRunescapeFont());return l;}
     private static final class SearchField extends JTextField {
         SearchField(){getAccessibleContext().setAccessibleName("Search monsters");}
