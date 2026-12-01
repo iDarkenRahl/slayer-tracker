@@ -44,7 +44,8 @@ Fire giants	Branda the Fire Queen
 Flesh Crawlers
 Fossil Island Wyverns	Ancient wyvern	Spitting wyvern	Taloned wyvern	Long-tailed wyvern
 Frost dragons
-Gargoyles	Marble gargoyle	Grotesque Guardians
+Gargoyles	Marble gargoyle	Grotesque Guardians	Dawn	Dusk
+Grotesque Guardians	Dawn	Dusk
 Ghosts	Tortured soul
 Ghouls
 Goblins	Sergeant Strongstack	Sergeant Grimspike	Sergeant Steelwill	Cave Goblin
@@ -114,3 +115,4 @@ Wolves	Big Wolf	Dire wolf	Jungle wolf	Desert Wolf	Ice Wolf
 Wyrms	Shadow Wyrm	Magma strykewyrm	Lava Strykewyrm	Wyrmling
 Zombies	Vorkath	Zombie pirate	Undead cow	Undead chicken	Any other zombie-class except Zogres and Zombie monkeys
 Zygomites	Ancient Zygomite
+Mutated Zygomites	Zygomite	Ancient Zygomite

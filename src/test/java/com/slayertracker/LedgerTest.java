@@ -7,6 +7,28 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void loggedOutTabsReturnToOverviewAndDisableNavigation() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            TrackerPanel panel=new TrackerPanel(null,null);
+            javax.swing.JToggleButton overview=findTab(panel,"Overview");
+            javax.swing.JToggleButton monsters=findTab(panel,"Monsters");
+            javax.swing.JToggleButton history=findTab(panel,"History");
+            assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());
+            panel.showData(null,null,null,"Loading account",0);
+            assertTrue(monsters.isEnabled());assertTrue(history.isEnabled());
+            monsters.doClick();assertTrue(monsters.isSelected());
+            panel.showData(null,null,null,"Waiting for login",1);
+            assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());
+            history.doClick();assertTrue(overview.isSelected());
+        });
+    }
+    private static javax.swing.JToggleButton findTab(java.awt.Container parent,String name){
+        for(java.awt.Component child:parent.getComponents()){
+            if(child instanceof javax.swing.JToggleButton && name.equals(((javax.swing.JToggleButton)child).getText()))return (javax.swing.JToggleButton)child;
+            if(child instanceof java.awt.Container){javax.swing.JToggleButton found=findTab((java.awt.Container)child,name);if(found!=null)return found;}
+        }
+        return null;
+    }
     private Ledger.Sample sample(String task,int remaining,int points,int xp,int normal,int wild,int mortimer){
         return new Ledger.Sample(task,task,remaining,200,points,xp,normal,wild,mortimer);
     }
@@ -86,6 +108,22 @@ class LedgerTest {
     }
     @Test void wikiAliases() throws Exception {
         MonsterNames names=new MonsterNames();assertTrue(names.matches("abyssal demons","Abyssal Sire"));assertTrue(names.matches("abyssal demons","Greater abyssal demon"));assertFalse(names.matches("abyssal demons","Goblin"));
+    }
+    @Test void mutatedZygomiteAssignmentMatchesItsMonsterVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        assertTrue(names.matches("mutated zygomites","Zygomite"));
+        assertTrue(names.matches("mutated zygomites","Ancient Zygomite"));
+        assertFalse(names.matches("mutated zygomites","Goblin"));
+    }
+    @Test void gargoyleAssignmentsMatchBothGrotesqueGuardians() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String task:List.of("gargoyles","grotesque guardians")) {
+            assertTrue(names.matches(task,"Dawn"));
+            assertTrue(names.matches(task,"Dusk"));
+            assertFalse(names.matches(task,"Goblin"));
+        }
+        assertTrue(names.matches("gargoyles","Gargoyle"));
+        assertTrue(names.matches("gargoyles","Marble gargoyle"));
     }
     @Test void footnotesAndIrregularPluralsMatch() throws Exception {
         MonsterNames names=new MonsterNames();
