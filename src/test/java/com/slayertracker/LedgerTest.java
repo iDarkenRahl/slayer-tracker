@@ -7,12 +7,34 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void overviewShowsCurrentAssignmentTotalsAndResetsExpansion() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
+            TrackerPanel panel=new TrackerPanel(plugin,null);
+            Ledger.Data data=new Ledger.Data();Ledger.Stats bears=data.stats("bears");bears.completed=3;bears.kills=1;bears.monsters.put("grizzly bear",1L);
+            Ledger.Sample task=sample("bears",10,100,1000,5,0,0);
+            panel.showData(data,task,new Ledger.Stats(),null,1);
+            assertTrue(hasLabel(panel,"Tasks Completed: 3"));assertFalse(hasLabel(panel,"Individual Kills"));
+            findCardButton(panel,"Bears").doClick();assertTrue(hasLabel(panel,"Grizzly Bear:"));
+            findTab(panel,"Task Log").doClick();assertFalse(hasLabel(panel,"Individual Kills"));
+            findTab(panel,"Overview").doClick();assertTrue(hasLabel(panel,"Individual Kills"));
+            panel.showData(data,sample("wolves",20,100,1000,5,0,0),new Ledger.Stats(),null,1);
+            assertFalse(hasLabel(panel,"Individual Kills"));assertTrue(hasLabel(panel,"Tasks Completed: 0"));
+            findCardButton(panel,"Wolves").doClick();assertTrue(hasLabel(panel,"No individual kills tracked yet."));
+            panel.showData(data,sample("",0,100,1000,5,0,0),new Ledger.Stats(),null,1);
+            assertFalse(hasLabel(panel,"No individual kills tracked yet."));assertTrue(hasLabel(panel,"No active assignment."));
+        });
+    }
+    private static boolean hasLabel(java.awt.Container parent,String text){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel)c).getText()))return true;if(c instanceof java.awt.Container && hasLabel((java.awt.Container)c,text))return true;}return false;}
+    private static javax.swing.JButton findCardButton(java.awt.Container parent,String title){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JPanel && hasDirectHeader((javax.swing.JPanel)c,title)){for(java.awt.Component child:((javax.swing.JPanel)c).getComponents())if(child instanceof java.awt.Container){javax.swing.JButton button=findButton((java.awt.Container)child);if(button!=null)return button;}}if(c instanceof java.awt.Container){javax.swing.JButton button=findCardButton((java.awt.Container)c,title);if(button!=null)return button;}}return null;}
+    private static boolean hasDirectHeader(javax.swing.JPanel panel,String title){if(!(panel.getLayout() instanceof java.awt.BorderLayout))return false;for(java.awt.Component child:panel.getComponents())if(child instanceof javax.swing.JLabel && title.equals(((javax.swing.JLabel)child).getText()))return true;return false;}
+    private static javax.swing.JButton findButton(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JButton)return (javax.swing.JButton)c;if(c instanceof java.awt.Container){javax.swing.JButton button=findButton((java.awt.Container)c);if(button!=null)return button;}}return null;}
     @Test void loggedOutTabsReturnToOverviewAndDisableNavigation() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
             TrackerPanel panel=new TrackerPanel(null,null);
             javax.swing.JToggleButton overview=findTab(panel,"Overview");
-            javax.swing.JToggleButton monsters=findTab(panel,"Monsters");
-            javax.swing.JToggleButton history=findTab(panel,"History");
+            javax.swing.JToggleButton monsters=findTab(panel,"Task Log");
+            javax.swing.JToggleButton history=findTab(panel,"Recent Tasks");
             assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());
             panel.showData(null,null,null,"Loading account",0);
             assertTrue(monsters.isEnabled());assertTrue(history.isEnabled());
@@ -108,6 +130,85 @@ class LedgerTest {
     }
     @Test void wikiAliases() throws Exception {
         MonsterNames names=new MonsterNames();assertTrue(names.matches("abyssal demons","Abyssal Sire"));assertTrue(names.matches("abyssal demons","Greater abyssal demon"));assertFalse(names.matches("abyssal demons","Goblin"));
+    }
+    @Test void tzhaarAssignmentMatchesRegularMonsters() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("TzHaar-Ket","TzHaar-Xil","TzHaar-Mej","TzHaar-Hur","TzTok-Jad","TzKal-Zuk")) assertTrue(names.matches("TzHaar",npc),npc);
+        assertFalse(names.matches("TzHaar","Goblin"));
+    }
+    @Test void metalDragonAssignmentMatchesItsVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Bronze dragon","Iron dragon","Steel dragon","Mithril dragon","Adamant dragon","Rune dragon")) assertTrue(names.matches("Metal dragons",npc),npc);
+        assertFalse(names.matches("Metal dragons","Green dragon"));
+    }
+    @Test void spiritualCreaturesAssignmentMatchesItsVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Spiritual ranger","Spiritual warrior","Spiritual mage")) assertTrue(names.matches("Spiritual creatures",npc),npc);
+        assertFalse(names.matches("Spiritual creatures","Goblin"));
+    }
+    @Test void revenantAssignmentMatchesItsVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Revenant imp","Revenant goblin","Revenant pyrefiend","Revenant hobgoblin","Revenant cyclops","Revenant hellhound","Revenant demon","Revenant ork","Revenant dark beast","Revenant knight","Revenant dragon")) assertTrue(names.matches("Revenants",npc),npc);
+        assertFalse(names.matches("Revenants","Goblin"));
+        assertFalse(names.matches("Pyrefiends","Revenant pyrefiend"));
+    }
+    @Test void lizardmenAssignmentMatchesItsVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Lizardman","Lizardman brute","Lizardman shaman")) assertTrue(names.matches("Lizardmen",npc),npc);
+        assertFalse(names.matches("Lizardmen","Lizard"));
+        assertFalse(names.matches("Lizards","Lizardman"));
+    }
+    @Test void elfAssignmentMatchesVariantsAndOnlyEligibleMourners() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Iorwerth archer","Elf archer","Iorwerth warrior","Elf warrior","Reanimated elf")) assertTrue(names.matches("Elves",npc,90),npc);
+        assertTrue(names.matches("Elves","Mourner",108));
+        assertFalse(names.matches("Elves","Mourner",11));
+        assertFalse(names.matches("Elves","Mourner",-1));
+        assertFalse(names.matches("Elves","Guard",108));
+        assertFalse(names.matches("Goblins","Mourner",108));
+    }
+    @Test void elfAssignmentMatchesOnlyPrifddinasGuardIds() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(int id=9182;id<=9189;id++) assertTrue(names.matches("Elves","Guard",108,id),"NPC "+id);
+        assertFalse(names.matches("Elves","Guard",108,9181));
+        assertFalse(names.matches("Elves","Guard",108,9190));
+        assertFalse(names.matches("Elves","Guard",21,9182));
+        assertFalse(names.matches("Elves","Goblin",108,9182));
+        assertFalse(names.matches("Goblins","Guard",108,9182));
+    }
+    @Test void ghostAssignmentMatchesEligibleVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Ghost","Tortured soul","Forgotten soul","Death wing","Revenant imp","Revenant goblin","Revenant pyrefiend","Revenant hobgoblin","Revenant cyclops","Revenant hellhound","Revenant demon","Revenant ork","Revenant dark beast","Revenant knight","Revenant dragon","Revenant maledictus")) assertTrue(names.matches("Ghosts",npc),npc);
+        assertTrue(names.matches("Revenants","Revenant maledictus"));
+        for(String npc:List.of("Banshee","Shade","Ghast","Aberrant spectre")) assertFalse(names.matches("Ghosts",npc),npc);
+    }
+    @Test void zombieAssignmentMatchesNamedVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Zombie","Vorkath","Zombie pirate","Undead cow","Undead chicken","Undead druid","Undead lumberjack","Undead one","Zombie rat","Armoured zombie","Summoned zombie","Undead tree","Slash Bash")) assertTrue(names.matches("Zombies",npc),npc);
+        for(String npc:List.of("Zogre","Monkey Zombie","Zombie monkey","Goblin")) assertFalse(names.matches("Zombies",npc),npc);
+    }
+    @Test void batAndMonkeyAssignmentsMatchNamedVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        assertTrue(names.matches("Bats","Death wing"));
+        assertTrue(names.matches("Monkeys","Monkey Zombie"));
+        assertFalse(names.matches("Bats","Monkey Zombie"));
+        assertFalse(names.matches("Zombies","Monkey Zombie"));
+    }
+    @Test void birdsAssignmentMatchesDuckAndPenguin() throws Exception {
+        MonsterNames names=new MonsterNames();
+        assertTrue(names.matches("Birds","Duck"));
+        assertTrue(names.matches("Birds","Penguin"));
+        assertFalse(names.matches("Birds","Goblin"));
+    }
+    @Test void spiderOgreAndWolfAssignmentsMatchAdditionalVariants() throws Exception {
+        MonsterNames names=new MonsterNames();
+        for(String npc:List.of("Giant crypt spider","Fever spider","Ice spider","Spawn of Sarachnis")) assertTrue(names.matches("Spiders",npc),npc);
+        for(String npc:List.of("Mogre","Skogre","Zogre","Reanimated ogre")) assertTrue(names.matches("Ogres",npc),npc);
+        assertTrue(names.matches("Wolves","White wolf"));
+        assertFalse(names.matches("Spiders","White wolf"));
+        assertFalse(names.matches("Ogres","Goblin"));
+        assertFalse(names.matches("Zombies","Zogre"));
+        assertFalse(names.matches("Wolves","Werewolf"));
     }
     @Test void mutatedZygomiteAssignmentMatchesItsMonsterVariants() throws Exception {
         MonsterNames names=new MonsterNames();

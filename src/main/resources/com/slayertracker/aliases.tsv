@@ -7,9 +7,9 @@ Aviansie	Kree'arra	Flight Kilisa	Flockleader Geerin	Wingman Skree
 Bandits	Black Heather	Speedy Keith	Donny the lad
 Banshees	Screaming banshee	Screaming twisted banshee	Twisted Banshee
 Basilisks	Monstrous basilisk	Basilisk Sentinel	Basilisk Knights
-Bats	Giant bat	Albino bat	Deathwing
+Bats	Giant bat	Albino bat	Death wing
 Bears	Black bear	Grizzly bear	Grizzly bear cub	Callisto	Artio
-Birds	Bird	Chicken	Mounted terrorbird gnome	Rooster	Seagull	Terrorbird	Vulture	Undead chicken	Chompy Bird
+Birds	Bird	Chicken	Duck	Penguin	Mounted terrorbird gnome	Rooster	Seagull	Terrorbird	Vulture	Undead chicken	Chompy Bird
 Black demons	Demonic gorilla	Balfrug Kreeyath	Skotizo	Porazdir
 Black dragons [d]	Baby black dragon	King Black Dragon	Brutal black dragon
 Black Knights
@@ -37,7 +37,7 @@ Drakes	Guardian Drake
 Dust devils	Choke devil
 Dwarves	Black Guard	Chaos dwarf
 Earth Warriors
-Elves	Mourner (Lvl 108 variant only)
+Elves	Iorwerth archer	Elf archer	Iorwerth warrior	Elf warrior	Reanimated elf
 Ents
 Fever spiders
 Fire giants	Branda the Fire Queen
@@ -46,7 +46,7 @@ Fossil Island Wyverns	Ancient wyvern	Spitting wyvern	Taloned wyvern	Long-tailed 
 Frost dragons
 Gargoyles	Marble gargoyle	Grotesque Guardians	Dawn	Dusk
 Grotesque Guardians	Dawn	Dusk
-Ghosts	Tortured soul
+Ghosts	Tortured soul	Forgotten soul	Death wing	Revenant imp	Revenant goblin	Revenant pyrefiend	Revenant hobgoblin	Revenant cyclops	Revenant hellhound	Revenant demon	Revenant ork	Revenant dark beast	Revenant knight	Revenant dragon	Revenant maledictus
 Ghouls
 Goblins	Sergeant Strongstack	Sergeant Grimspike	Sergeant Steelwill	Cave Goblin
 Greater demons	K'ril Tsutsaroth	Tstanon Karlak	Skotizo	Tormented Demons
@@ -69,24 +69,24 @@ Kurask	King kurask
 Lava dragons
 Lesser demons	Zakl'n Gritch
 Lesser Nagua	Amoxliatl	Sulphur Nagua	Frost Nagua	Earthen Nagua
-Lizardmen	Lizardman brute	Lizardman shaman
+Lizardmen	Lizardman	Lizardman brute	Lizardman shaman
 Lizards	Desert Lizard	Grimy Lizard	Lizard	Small Lizard	Sulphur Lizard
 Magic axes
 Mammoths
-Metal dragons
+Metal dragons	Bronze dragon	Iron dragon	Steel dragon	Mithril dragon	Adamant dragon	Rune dragon
 Minotaurs
 Mogres	Mogre (sea)
 Molanisks
-Monkeys	Monkey Guard	Monkey Archer	Zombie monkey	Tortured gorilla	Demonic gorilla
+Monkeys	Monkey Guard	Monkey Archer	Monkey Zombie	Tortured gorilla	Demonic gorilla
 Moss giants	Bryophyta
 Nechryael	Nechryarch	Greater Nechryael
-Ogres	Ogre chieftain	Enclave guard	Ogress Shaman	Ogress Warrior
+Ogres	Ogre chieftain	Enclave guard	Ogress Shaman	Ogress Warrior	Mogre	Skogre	Zogre	Reanimated ogre
 Otherworldly beings
 Pirates	Zombie pirate
 Pyrefiends	Flaming pyrelord	Infernal pyrelord	Pyrelord
 Rats	Giant rat	Dungeon rat	Crypt rat	Brine rat	Hell-Rat Behemoth	Scurrius
 Red dragons	Baby red dragons	Brutal red dragons
-Revenants
+Revenants	Revenant imp	Revenant goblin	Revenant pyrefiend	Revenant hobgoblin	Revenant cyclops	Revenant hellhound	Revenant demon	Revenant ork	Revenant dark beast	Revenant knight	Revenant dragon	Revenant maledictus
 Rockslugs	Giant rockslug
 Rogues
 Scabarites	Locust riders	Scarab mages	Scarab swarms	Small scarabs
@@ -98,21 +98,21 @@ Skeletal Wyverns
 Skeletons	Skogre	Monkey skeleton	Skeleton Mage	Vet'ion	Calvar'ion
 Smoke devils	Nuclear smoke devil	Thermonuclear smoke devil
 Sourhogs
-Spiders	Dreadborn Araxyte	Giant spider	Shadow spider	Jungle spider	Deadly red spider	Poison spider	Blessed spider	Crypt spider	Temple Spider	Sarachnis	Spindel	Venenatis	Araxyte	Araxxor
-Spiritual creatures
+Spiders	Dreadborn Araxyte	Giant spider	Shadow spider	Jungle spider	Deadly red spider	Poison spider	Blessed spider	Crypt spider	Giant crypt spider	Fever spider	Ice spider	Temple Spider	Sarachnis	Spawn of Sarachnis	Spindel	Venenatis	Araxyte	Araxxor
+Spiritual creatures	Spiritual ranger	Spiritual warrior	Spiritual mage
 Suqahs
 Terror dogs
 Trolls	Mountain troll	Ice troll grunt	Ice troll runt	Ice troll male	Ice troll female	Ice troll	River troll
 Turoth	Spiked Turoth
-TzHaar	TzTok-Jad	TzKal-Zuk
+TzHaar	TzTok-Jad	TzKal-Zuk	TzHaar-Ket	TzHaar-Xil	TzHaar-Mej	TzHaar-Hur
 Vampyres	Blood-starved venator	Venator	Vyrewatch	Vyrewatch Sentinel
 Venators	Blood-starved venator
 Wall Beasts
 Warped creatures	Mutated Terrorbird	Mutated Tortoise	Warped Terrorbird	Warped Tortoise
 Waterfiends
 Werewolves
-Wolves	Big Wolf	Dire wolf	Jungle wolf	Desert Wolf	Ice Wolf
+Wolves	Big Wolf	Dire wolf	Jungle wolf	Desert Wolf	Ice Wolf	White wolf
 Wyrms	Shadow Wyrm	Magma strykewyrm	Lava Strykewyrm	Wyrmling
-Zombies	Vorkath	Zombie pirate	Undead cow	Undead chicken	Any other zombie-class except Zogres and Zombie monkeys
+Zombies	Zombie	Vorkath	Zombie pirate	Undead cow	Undead chicken	Undead druid	Undead lumberjack	Undead one	Zombie rat	Armoured zombie	Summoned zombie	Undead tree	Slash Bash
 Zygomites	Ancient Zygomite
 Mutated Zygomites	Zygomite	Ancient Zygomite
