@@ -70,76 +70,65 @@ class LedgerTest {
     }
     @Test void baselineDoesNotInventHistory(){
         Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        ledger.update(sample("bears",30,900,100_000,30,10,2),Collections.emptyList(),false);
+        ledger.update(sample("bears",30,900,100_000,30,10,2),Collections.emptyList());
         assertEquals(0,data.earned);assertEquals(0,data.completed);assertTrue(data.tasks.isEmpty());
     }
     @Test void estimatedKillsTrackCandidates(){
         Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
         ledger.baseline(sample("abyssal demons",10,100,1000,10,0,0));
-        ledger.update(sample("abyssal demons",10,100,1150,10,0,0),List.of("abyssal demon"),false);
-        ledger.update(sample("abyssal demons",8,100,1300,10,0,0),List.of("abyssal demon"),false);
+        ledger.update(sample("abyssal demons",10,100,1150,10,0,0),List.of("abyssal demon"));
+        ledger.update(sample("abyssal demons",8,100,1300,10,0,0),List.of("abyssal demon"));
         assertEquals(2,data.stats("abyssal demons").kills);
-        ledger.update(sample("abyssal demons",6,100,1450,10,0,0),List.of("abyssal demon"),false);
+        ledger.update(sample("abyssal demons",6,100,1450,10,0,0),List.of("abyssal demon"));
         assertEquals(3,data.stats("abyssal demons").kills);
     }
     @Test void lateStreakCompletesTask(){
         Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
         ledger.baseline(sample("dust devils",1,100,1000,5,5,0));
-        ledger.update(sample("",0,100,1100,5,5,0),List.of("dust devil"),false);
-        ledger.update(sample("",0,115,1100,5,6,0),Collections.emptyList(),false);
+        ledger.update(sample("",0,100,1100,5,5,0),List.of("dust devil"));
+        ledger.update(sample("",0,115,1100,5,6,0),Collections.emptyList());
         assertEquals(1,data.completed);assertEquals(1,data.stats("dust devils").completed);assertEquals(15,data.earned);
     }
-    @Test void explicitSkipAndPointSpend(){
-        Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        ledger.baseline(sample("bears",30,100,1000,5,5,0));
-        ledger.update(sample("",0,70,1000,5,5,0),Collections.emptyList(),true);
-        assertEquals(30,data.spent);assertEquals(1,data.stats("bears").skipped);assertEquals(0,data.completed);
-    }
-    @Test void skipMessageCanPrecedeCounterChange(){
-        Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
+    @Test void legacyCountsAndSkippedHistoryRemainUnchanged() {
+        Gson gson=new Gson();Ledger.Data data=new Ledger.Data();Ledger.Stats stats=data.stats("bears");
+        stats.assigned=7;stats.skipped=3;data.history.add(new Ledger.Record("bears","Skipped",new Ledger.Stats()));
+        Ledger.Data restored=SlayerTrackerPlugin.decode(gson.toJson(data),gson);Ledger ledger=new Ledger(restored);
         ledger.baseline(sample("bears",30,100,1000,5,0,0));
-        ledger.update(sample("bears",30,70,1000,5,0,0),Collections.emptyList(),true);
-        ledger.update(sample("",0,70,1000,5,0,0),Collections.emptyList(),false);
-        assertEquals(1,data.stats("bears").skipped);assertEquals("Skipped",data.history.get(0).result);
-    }
-    @Test void oldSkipMessageExpires(){
-        Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        Ledger.Sample bears=sample("bears",30,100,1000,5,0,0);ledger.baseline(bears);
-        ledger.update(bears,Collections.emptyList(),true);
-        ledger.update(bears,Collections.emptyList(),false);ledger.update(bears,Collections.emptyList(),false);
-        ledger.update(sample("",0,100,1000,5,0,0),Collections.emptyList(),false);
-        ledger.update(sample("",0,100,1000,5,0,0),Collections.emptyList(),false);
-        ledger.update(sample("",0,100,1000,5,0,0),Collections.emptyList(),false);
-        assertEquals(0,data.stats("bears").skipped);assertTrue(data.history.isEmpty());
+        ledger.update(sample("wolves",20,70,1000,5,0,0),Collections.emptyList());
+        for(int i=0;i<4;i++)ledger.update(sample("",0,70,1000,5,0,0),Collections.emptyList());
+        Ledger.Data roundTrip=SlayerTrackerPlugin.decode(gson.toJson(restored),gson);
+        assertEquals(7,roundTrip.stats("bears").assigned);assertEquals(3,roundTrip.stats("bears").skipped);
+        assertEquals(0,roundTrip.stats("wolves").assigned);assertEquals(0,roundTrip.stats("wolves").skipped);
+        assertEquals(1,roundTrip.history.size());assertEquals("Skipped",roundTrip.history.get(0).result);assertEquals(30,roundTrip.spent);
     }
     @Test void currentTaskSurvivesSerializationAndResumes(){
         Gson gson=new Gson();Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        ledger.update(sample("bears",3,100,1000,5,0,0),Collections.emptyList(),false);
-        ledger.update(sample("bears",2,100,1100,5,0,0),List.of("bear"),false);
+        ledger.update(sample("bears",3,100,1000,5,0,0),Collections.emptyList());
+        ledger.update(sample("bears",2,100,1100,5,0,0),List.of("bear"));
         Ledger.Data restored=SlayerTrackerPlugin.decode(gson.toJson(data),gson);Ledger next=new Ledger(restored);
-        next.update(sample("bears",2,100,1100,5,0,0),Collections.emptyList(),false);
-        next.update(sample("bears",1,100,1200,5,0,0),List.of("bear"),false);
-        next.update(sample("",0,115,1300,6,0,0),List.of("bear"),false);
+        next.update(sample("bears",2,100,1100,5,0,0),Collections.emptyList());
+        next.update(sample("bears",1,100,1200,5,0,0),List.of("bear"));
+        next.update(sample("",0,115,1300,6,0,0),List.of("bear"));
         assertEquals(3,restored.stats("bears").kills);assertEquals(3,restored.history.get(0).kills);
         assertEquals(1,restored.completed);
     }
     @Test void interruptedTaskChangeKeepsTotalsWithoutHistory(){
         Gson gson=new Gson();Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        ledger.update(sample("bears",10,100,1000,5,0,0),Collections.emptyList(),false);
-        ledger.update(sample("bears",9,100,1100,5,0,0),List.of("bear"),false);
+        ledger.update(sample("bears",10,100,1000,5,0,0),Collections.emptyList());
+        ledger.update(sample("bears",9,100,1100,5,0,0),List.of("bear"));
         Ledger.Data restored=SlayerTrackerPlugin.decode(gson.toJson(data),gson);Ledger next=new Ledger(restored);
-        next.update(sample("wolves",20,100,1100,5,0,0),Collections.emptyList(),false);
+        next.update(sample("wolves",20,100,1100,5,0,0),Collections.emptyList());
         assertEquals(1,restored.stats("bears").kills);assertTrue(restored.history.isEmpty());
         Ledger again=new Ledger(SlayerTrackerPlugin.decode(gson.toJson(restored),gson));
-        again.update(sample("wolves",20,100,1100,5,0,0),Collections.emptyList(),false);
+        again.update(sample("wolves",20,100,1100,5,0,0),Collections.emptyList());
         assertTrue(again.data.history.isEmpty());
     }
     @Test void pendingOutcomeDoesNotCreateHistoryOnRestart(){
         Gson gson=new Gson();Ledger.Data data=new Ledger.Data();Ledger ledger=new Ledger(data);
-        ledger.update(sample("bears",2,100,1000,5,0,0),Collections.emptyList(),false);
-        ledger.update(sample("",0,100,1100,5,0,0),List.of("bear"),false);
+        ledger.update(sample("bears",2,100,1000,5,0,0),Collections.emptyList());
+        ledger.update(sample("",0,100,1100,5,0,0),List.of("bear"));
         Ledger.Data restored=SlayerTrackerPlugin.decode(gson.toJson(data),gson);Ledger next=new Ledger(restored);
-        next.update(sample("",0,100,1100,5,0,0),Collections.emptyList(),false);
+        next.update(sample("",0,100,1100,5,0,0),Collections.emptyList());
         assertTrue(restored.history.isEmpty());assertEquals(1,restored.stats("bears").kills);
     }
     @Test void wikiAliases() throws Exception {

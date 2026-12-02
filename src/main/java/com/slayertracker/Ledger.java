@@ -56,28 +56,25 @@ final class Ledger {
     private Sample ended;
     private Stats endedStats;
     private int pendingTicks;
-    private boolean pendingSkip;
-    private String skipTask;
-    private int skipTicks;
     Ledger(Data data){this.data=data;}
     boolean baseline(Sample s){
         boolean changed=false;
         if(data.pending!=null){data.pending=null;changed=true;}
         Progress saved=data.current;
         if(saved!=null && (!s.active() || !saved.key.equals(s.key) || !saved.name.equals(s.name))){saved=null;changed=true;}
-        previous=s;active=saved==null?new Stats():saved.stats;ended=null;endedStats=null;pendingTicks=0;pendingSkip=false;skipTask=null;skipTicks=0;
+        previous=s;active=saved==null?new Stats():saved.stats;ended=null;endedStats=null;pendingTicks=0;
         if(s.active()){if(saved==null){data.current=new Progress(s,active);changed=true;}}else data.current=null;
         return changed;
     }
-    private void clearEnded(){ended=null;endedStats=null;pendingTicks=0;pendingSkip=false;}
+    private void clearEnded(){ended=null;endedStats=null;pendingTicks=0;}
     private void finish(String result){
         if(ended==null)return;
         Stats s=data.stats(ended.name);
-        if(result.equals("Completed"))s.completed++; else if(result.equals("Skipped"))s.skipped++;
+        if(result.equals("Completed"))s.completed++;
         data.history.add(new Record(ended.name,result,endedStats));
         clearEnded();
     }
-    boolean update(Sample now,List<String> candidates,boolean explicitSkip){
+    boolean update(Sample now,List<String> candidates){
         if(previous==null)return baseline(now);
         Sample old=previous;
         int pointDelta=now.points-old.points;
@@ -86,8 +83,6 @@ final class Ledger {
         boolean changed=pointDelta!=0 || completions>0;
         boolean same=old.active() && now.active() && old.key.equals(now.key);
         boolean transition=old.active() && (!same || (completions>0 && ended==null));
-        if(explicitSkip && ended==null && old.active()){skipTask=old.key;skipTicks=3;}
-        boolean skipForOld=skipTicks>0 && old.active() && old.key.equals(skipTask);
         if(pointDelta>0)data.earned+=pointDelta; else if(pointDelta<0)data.spent-=pointDelta;
         if(completions>0)data.completed+=completions;
         if(old.active()){
@@ -98,21 +93,18 @@ final class Ledger {
             changed|=xp>0;
         }
         if(transition){
-            clearEnded();ended=old;endedStats=active;pendingTicks=3;pendingSkip=skipForOld;skipTask=null;skipTicks=0;active=new Stats();changed=true;
+            clearEnded();ended=old;endedStats=active;pendingTicks=3;active=new Stats();changed=true;
         }
         if(now.active() && (!old.active() || transition)){
-            data.stats(now.name).assigned++;changed=true;
+            data.stats(now.name);changed=true;
         }
         if(ended!=null){
-            pendingSkip|=explicitSkip;
             if(completions==1){
                 if(pointDelta>0){data.stats(ended.name).points+=pointDelta;endedStats.points+=pointDelta;}
                 finish("Completed");completions=0;changed=true;
-            } else if(pendingSkip){finish("Skipped");changed=true;}
-            else if(--pendingTicks<=0){clearEnded();changed=true;}
+            } else if(--pendingTicks<=0){clearEnded();changed=true;}
         }
         if(completions>0){data.unassignedCompleted+=completions;changed=true;}
-        if(skipTicks>0 && --skipTicks==0)skipTask=null;
         data.current=now.active()?new Progress(now,active):null;
         data.pending=ended==null?null:new Progress(ended,endedStats);
         previous=now;

@@ -6,7 +6,7 @@ Slayer Tracker is a RuneLite sidebar plugin for tracking Old School RuneScape Sl
 
 * See your current assignment, starting and remaining counts, and task progress.
 * Track your current Slayer points and observed increases and decreases.
-* See observed assignments, completed tasks, and explicit skips.
+* See observed completed tasks.
 * View estimated kills and Slayer XP for each assignment, with individual monster breakdowns.
 * Search and sort assignment cards in Task Log's Log view.
 * Review recent completed tasks in Recent Tasks, including their estimated kills, points, and Slayer XP.

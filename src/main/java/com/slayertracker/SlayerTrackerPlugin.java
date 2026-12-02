@@ -44,7 +44,6 @@ public class SlayerTrackerPlugin extends Plugin {
     private long account;
     private volatile boolean running;
     private int warmup;
-    private boolean skipMessage;
     private final KillEvidence evidence=new KillEvidence();
     private final KillRate killRate=new KillRate();
     private Long lastRate;
@@ -62,7 +61,7 @@ public class SlayerTrackerPlugin extends Plugin {
     @Override protected void shutDown(){running=false; clientToolbar.removeNavigation(nav); clientThread.invoke(this::clear);}
     private static BufferedImage icon(){BufferedImage source=ImageUtil.loadImageResource(SlayerTrackerPlugin.class,"icon.png");BufferedImage image=new BufferedImage(24,24,BufferedImage.TYPE_INT_ARGB);Graphics2D graphics=image.createGraphics();try{graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);double scale=Math.min(24.0/source.getWidth(),24.0/source.getHeight());int width=(int)Math.round(source.getWidth()*scale),height=(int)Math.round(source.getHeight()*scale);graphics.drawImage(source,(24-width)/2,(24-height)/2,width,height,null);}finally{graphics.dispose();}return image;}
     private boolean ready(){return running && ledger!=null && fault==null && warmup==0 && client.getGameState()==GameState.LOGGED_IN && Objects.equals(profile,configManager.getRSProfileKey()) && account==client.getAccountHash();}
-    private void clear(){ledger=null;profile=null;fault=null;savedSnapshot=null;waitingForTask=false;warmup=0;generation++;evidence.clear();killRate.reset();lastRate=null;dead.clear();skipMessage=false;}
+    private void clear(){ledger=null;profile=null;fault=null;savedSnapshot=null;waitingForTask=false;warmup=0;generation++;evidence.clear();killRate.reset();lastRate=null;dead.clear();}
     @Subscribe public void onRuneScapeProfileChanged(RuneScapeProfileChanged e){clientThread.invoke(()->{if(profile!=null&&!Objects.equals(profile,configManager.getRSProfileKey())){clear();publish("Waiting for account profile");}});}
     @Subscribe public void onGameStateChanged(GameStateChanged e){if(e.getGameState()==GameState.LOGIN_SCREEN || e.getGameState()==GameState.HOPPING || e.getGameState()==GameState.LOGGING_IN){clear();publish("Waiting for login");} else if(e.getGameState()==GameState.LOADING){evidence.clear();killRate.suspend(System.nanoTime(),config.killRateTimeout());dead.clear();}}
     @Subscribe public void onGameTick(GameTick e){
@@ -73,13 +72,13 @@ public class SlayerTrackerPlugin extends Plugin {
         if(warmup>0){warmup--;if(warmup>0){publish("Loading account");return;}}
         try {
             Ledger.Sample s=sample();
-            if(s==null){evidence.clear();killRate.suspend(System.nanoTime(),config.killRateTimeout());dead.clear();skipMessage=false;waitingForTask=true;publish("Waiting for Slayer task data");return;}
-            if(waitingForTask){Ledger.Sample previous=ledger.previous;if(previous==null||!previous.active()||!s.active()||!previous.key.equals(s.key)||!previous.name.equals(s.name)){killRate.reset();lastRate=null;}boolean changed=ledger.baseline(s);evidence.clear();dead.clear();skipMessage=false;waitingForTask=false;if(changed)save();publish(null);return;}
+            if(s==null){evidence.clear();killRate.suspend(System.nanoTime(),config.killRateTimeout());dead.clear();waitingForTask=true;publish("Waiting for Slayer task data");return;}
+            if(waitingForTask){Ledger.Sample previous=ledger.previous;if(previous==null||!previous.active()||!s.active()||!previous.key.equals(s.key)||!previous.name.equals(s.name)){killRate.reset();lastRate=null;}boolean changed=ledger.baseline(s);evidence.clear();dead.clear();waitingForTask=false;if(changed)save();publish(null);return;}
             Ledger.Sample old=ledger.previous;
             List<String> candidates=evidence.sample(old,s);long now=System.nanoTime();int timeout=config.killRateTimeout();
             boolean changedTask=old!=null&&old.active()&&(!s.active()||!old.key.equals(s.key)||!old.name.equals(s.name)||s.normal>old.normal||s.wild>old.wild||s.mortimer>old.mortimer);
             if(changedTask)killRate.reset();else if(s.active()&&old!=null&&old.active()){killRate.advance(now,timeout);for(String ignored:candidates)killRate.record(now,timeout);}
-            boolean dirty=ledger.update(s,candidates,skipMessage);skipMessage=false;
+            boolean dirty=ledger.update(s,candidates);
             if(old!=null && old.active() && (!s.active() || !old.key.equals(s.key))) dead.clear();
             if(dirty)save();
             Long rate=killRate.value();boolean rateChanged=!Objects.equals(lastRate,rate);lastRate=rate;
@@ -101,7 +100,6 @@ public class SlayerTrackerPlugin extends Plugin {
     @Subscribe public void onHitsplatApplied(HitsplatApplied e){if(ready()&&e.getActor() instanceof NPC&&e.getHitsplat().isMine()&&e.getHitsplat().getAmount()>0)evidence.damage(e.getActor());}
     @Subscribe public void onActorDeath(ActorDeath e){if(!ready()||!(e.getActor() instanceof NPC)||ledger.previous==null||!ledger.previous.active())return;NPC npc=(NPC)e.getActor();String name=MonsterNames.normal(npc.getName());if(dead.add(npc)&&names.matches(ledger.previous.name,name,npc.getCombatLevel(),npc.getId()))evidence.death(npc,name,ledger.previous.key);}
     @Subscribe public void onNpcDespawned(NpcDespawned e){evidence.despawn(e.getNpc());dead.remove(e.getNpc());}
-    @Subscribe public void onChatMessage(ChatMessage e){if(ready()&&e.getType()==ChatMessageType.GAMEMESSAGE){String m=MonsterNames.normal(e.getMessage().replaceAll("<[^>]*>",""));if(m.equals("your slayer task has been cancelled.")||m.equals("you have cancelled your slayer task."))skipMessage=true;}}
     private Ledger.Data decode(String json){return decode(json,gson);}
     static Ledger.Data decode(String json,Gson gson){
         JsonObject root=new JsonParser().parse(json).getAsJsonObject();
