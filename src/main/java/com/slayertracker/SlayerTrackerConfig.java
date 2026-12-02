@@ -8,7 +8,7 @@ import net.runelite.client.config.Range;
 
 @ConfigGroup("slayertracker")
 public interface SlayerTrackerConfig extends Config {
-    String VERSION = "1.1.1";
+    String VERSION = "1.1.2";
 
     @ConfigSection(name="Version " + VERSION,description="Slayer Tracker version.",position=-1,closedByDefault=true)
     String versionSection="version";
