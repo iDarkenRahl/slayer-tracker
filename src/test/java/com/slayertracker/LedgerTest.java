@@ -25,6 +25,7 @@ class LedgerTest {
             Ledger.Data data=new Ledger.Data();Ledger.Stats bears=data.stats("bears");bears.completed=3;bears.kills=1;bears.monsters.put("grizzly bear",1L);
             Ledger.Sample task=sample("bears",10,100,1000,5,0,0);
             panel.showData(data,task,new Ledger.Stats(),null,1);
+            assertTrue(hasLabel(panel,"Kills/hour:"));assertTrue(hasLabel(panel,"Slayer XP:"));
             assertTrue(hasLabel(panel,"Tasks Completed: 3"));assertFalse(hasLabel(panel,"Individual Kills"));
             findCardButton(panel,"Bears").doClick();assertTrue(hasLabel(panel,"Grizzly Bear:"));
             findTab(panel,"Task Log").doClick();assertFalse(hasLabel(panel,"Individual Kills"));
@@ -33,7 +34,7 @@ class LedgerTest {
             assertFalse(hasLabel(panel,"Individual Kills"));assertTrue(hasLabel(panel,"Tasks Completed: 0"));
             findCardButton(panel,"Wolves").doClick();assertTrue(hasLabel(panel,"No individual kills tracked yet."));
             panel.showData(data,sample("",0,100,1000,5,0,0),new Ledger.Stats(),null,1);
-            assertFalse(hasLabel(panel,"No individual kills tracked yet."));assertTrue(hasLabel(panel,"No active assignment."));
+            assertFalse(hasLabel(panel,"No individual kills tracked yet."));assertTrue(hasLabel(panel,"No active assignment."));assertTrue(hasLabel(panel,"Kills/hour:"));
         });
     }
     private static boolean hasLabel(java.awt.Container parent,String text){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel)c).getText()))return true;if(c instanceof java.awt.Container && hasLabel((java.awt.Container)c,text))return true;}return false;}
