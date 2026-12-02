@@ -7,6 +7,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void taskLogSubtabsShowTheirOwnContentAndPreserveSearch() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
+            TrackerPanel panel=new TrackerPanel(plugin,null);Ledger.Data data=new Ledger.Data();data.stats("bears");data.stats("wolves");data.history.add(new Ledger.Record("bears","Completed",new Ledger.Stats()));
+            panel.showData(data,sample("bears",5,0,0,0,0,0),new Ledger.Stats(),null,1);
+            findTab(panel,"Task Log").doClick();javax.swing.JTextField search=findSearch(panel);assertTrue(search.isVisible());search.setText("wolves");assertTrue(hasLabel(panel,"Wolves"));assertFalse(hasLabel(panel,"Bears"));
+            findTab(panel,"Recent Tasks").doClick();assertFalse(search.isVisible());assertTrue(hasLabel(panel,"Bears"));assertFalse(hasLabel(panel,"Wolves"));
+            findTab(panel,"Log").doClick();assertTrue(search.isVisible());assertEquals("wolves",search.getText());assertTrue(hasLabel(panel,"Wolves"));assertFalse(hasLabel(panel,"Bears"));
+        });
+    }
+    private static javax.swing.JTextField findSearch(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JTextField)return (javax.swing.JTextField)c;if(c instanceof java.awt.Container){javax.swing.JTextField found=findSearch((java.awt.Container)c);if(found!=null)return found;}}return null;}
     @Test void overviewShowsCurrentAssignmentTotalsAndResetsExpansion() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
             SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
@@ -35,12 +46,14 @@ class LedgerTest {
             javax.swing.JToggleButton overview=findTab(panel,"Overview");
             javax.swing.JToggleButton monsters=findTab(panel,"Task Log");
             javax.swing.JToggleButton history=findTab(panel,"Recent Tasks");
+            javax.swing.JToggleButton log=findTab(panel,"Log");
             assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());
             panel.showData(null,null,null,"Loading account",0);
             assertTrue(monsters.isEnabled());assertTrue(history.isEnabled());
-            monsters.doClick();assertTrue(monsters.isSelected());
+            monsters.doClick();assertTrue(monsters.isSelected());assertTrue(log.isSelected());assertTrue(history.getParent().isVisible());
+            history.doClick();assertTrue(history.isSelected());overview.doClick();assertFalse(history.getParent().isVisible());monsters.doClick();assertTrue(history.isSelected());
             panel.showData(null,null,null,"Waiting for login",1);
-            assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());
+            assertTrue(overview.isSelected());assertFalse(monsters.isEnabled());assertFalse(history.isEnabled());assertTrue(log.isSelected());assertFalse(history.getParent().isVisible());
             history.doClick();assertTrue(overview.isSelected());
         });
     }
