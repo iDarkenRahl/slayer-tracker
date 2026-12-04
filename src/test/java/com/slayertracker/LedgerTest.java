@@ -14,12 +14,12 @@ class LedgerTest {
             javax.swing.JButton info=findInfoButton(panel);
             assertNotNull(info);info.doClick();
             javax.swing.JLabel version=findLabel(panel,"Version: "+SlayerTrackerConfig.VERSION);
-            assertNotNull(version);assertTrue(version.getParent().isVisible());
+            assertNotNull(version);assertTrue(version.getParent().getParent().isVisible());
             assertTrue(hasLabel(panel,"Plugins Created By: iDarkenRahl"));
             assertTrue(hasLabel(panel,"- Active Goals"));assertTrue(hasLabel(panel,"- Slayer Tracker"));
             panel.showData(new Ledger.Data(),sample("bears",5,0,0,0,0,0),new Ledger.Stats(),null,1);
-            findTab(panel,"Task Log").doClick();assertTrue(version.getParent().isVisible());
-            info.doClick();assertFalse(version.getParent().isVisible());
+            findTab(panel,"Task Log").doClick();assertTrue(version.getParent().getParent().isVisible());
+            info.doClick();assertFalse(version.getParent().getParent().isVisible());
         });
     }
     private static javax.swing.JButton findInfoButton(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JButton && "Plugin information".equals(((javax.swing.JButton)c).getToolTipText()))return (javax.swing.JButton)c;if(c instanceof java.awt.Container){javax.swing.JButton found=findInfoButton((java.awt.Container)c);if(found!=null)return found;}}return null;}
