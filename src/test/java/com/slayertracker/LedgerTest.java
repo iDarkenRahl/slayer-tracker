@@ -7,6 +7,23 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LedgerTest {
+    @Test void pluginInformationTogglesAndStaysOpenAcrossTabs() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(()->{
+            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
+            TrackerPanel panel=new TrackerPanel(plugin,null);
+            javax.swing.JButton info=findInfoButton(panel);
+            assertNotNull(info);info.doClick();
+            javax.swing.JLabel version=findLabel(panel,"Version: "+SlayerTrackerConfig.VERSION);
+            assertNotNull(version);assertTrue(version.getParent().isVisible());
+            assertTrue(hasLabel(panel,"Plugins Created By: iDarkenRahl"));
+            assertTrue(hasLabel(panel,"- Active Goals"));assertTrue(hasLabel(panel,"- Slayer Tracker"));
+            panel.showData(new Ledger.Data(),sample("bears",5,0,0,0,0,0),new Ledger.Stats(),null,1);
+            findTab(panel,"Task Log").doClick();assertTrue(version.getParent().isVisible());
+            info.doClick();assertFalse(version.getParent().isVisible());
+        });
+    }
+    private static javax.swing.JButton findInfoButton(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JButton && "Plugin information".equals(((javax.swing.JButton)c).getToolTipText()))return (javax.swing.JButton)c;if(c instanceof java.awt.Container){javax.swing.JButton found=findInfoButton((java.awt.Container)c);if(found!=null)return found;}}return null;}
+    private static javax.swing.JLabel findLabel(java.awt.Container parent,String text){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel)c).getText()))return (javax.swing.JLabel)c;if(c instanceof java.awt.Container){javax.swing.JLabel found=findLabel((java.awt.Container)c,text);if(found!=null)return found;}}return null;}
     @Test void taskLogSubtabsShowTheirOwnContentAndPreserveSearch() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
             SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
