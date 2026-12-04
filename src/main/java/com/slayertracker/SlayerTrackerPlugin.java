@@ -26,7 +26,7 @@ import net.runelite.client.ui.ClientToolbar;
 import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.util.ImageUtil;
 
-@PluginDescriptor(name="Slayer Tracker", description="Track Slayer points, assignments and monster kills in a sidebar", tags={"slayer","statistics","tasks"})
+@PluginDescriptor(name="Slayer Tracker", description="Track Slayer points, assignments and monster kills in a sidebar", tags={"slayer","task","tasks","statistics","tracker","history","log","streak","xp","kills","points"})
 public class SlayerTrackerPlugin extends Plugin {
     private static final String GROUP="slayertracker", KEY="ledgerV1";
     @Inject private Client client;
