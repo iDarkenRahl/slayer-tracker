@@ -8,7 +8,7 @@ import net.runelite.client.config.Range;
 
 @ConfigGroup("slayertracker")
 public interface SlayerTrackerConfig extends Config {
-    String VERSION = "1.1.3";
+    String VERSION = "1.1.4";
 
     @ConfigSection(name="Kills/hour Timeout",description="Controls when the estimated kill rate pauses.",position=0)
     String rateSection="rateSection";

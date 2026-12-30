@@ -14,7 +14,6 @@ import net.runelite.client.ui.FontManager;
 final class TrackerPanel extends PluginPanel {
     private static final Color BG=new Color(35,32,28), CARD=new Color(48,43,36), GOLD=new Color(255,214,122), TEXT=Color.WHITE, MUTED=new Color(232,225,213), LINE=new Color(81,72,58);
     private static final String KILL_TOOLTIP="Estimated kills; counts may be incomplete or inaccurate.";
-    private final SlayerTrackerPlugin plugin;
     private final Icon slayerIcon;
     private final JPanel cards=new JPanel();
     private final JPanel logControls=new JPanel();
@@ -28,9 +27,9 @@ final class TrackerPanel extends PluginPanel {
     private final JComboBox<String> sort=new JComboBox<>(new String[]{"Kills","Tasks","Points","Name"});
     private final JLabel sortLabel=label("Sort By",MUTED,false);
     private final Set<String> expanded=new HashSet<>();
-    private Ledger.Data data;private Ledger.Sample sample;private Ledger.Stats active;private Long killRate;private String status;private long token=-1;private String lastSignature="";
-    TrackerPanel(SlayerTrackerPlugin plugin,Icon slayerIcon){
-        super(false);this.plugin=plugin;this.slayerIcon=slayerIcon;setLayout(new BorderLayout());setBackground(BG);
+    private Ledger.Data data;private Ledger.Sample sample;private Ledger.Stats active;private Long killRate;private String status;private long token=-1;private JLabel rateValue;
+    TrackerPanel(Icon slayerIcon){
+        super(false);this.slayerIcon=slayerIcon;setLayout(new BorderLayout());setBackground(BG);
         JPanel top=new JPanel();top.setBackground(BG);top.setBorder(new EmptyBorder(8,7,4,7));top.setLayout(new BoxLayout(top,BoxLayout.Y_AXIS));JPanel information=informationCard();top.add(createTitleBar(information));top.add(information);top.add(Box.createVerticalStrut(6));top.add(createTabs());top.add(createSubTabs());logControls.setOpaque(false);logControls.setLayout(new BoxLayout(logControls,BoxLayout.Y_AXIS));logControls.setBorder(new EmptyBorder(0,7,0,7));logControls.setAlignmentX(Component.CENTER_ALIGNMENT);top.add(logControls);search.setToolTipText("Search log");sortLabel.setLabelFor(sort);sortLabel.setHorizontalAlignment(SwingConstants.CENTER);sortLabel.setBorder(new EmptyBorder(5,0,0,0));sortLabel.setAlignmentX(Component.CENTER_ALIGNMENT);sortLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE,sortLabel.getPreferredSize().height));logControls.add(sortLabel);logControls.add(sort);logControls.add(searchGap);logControls.add(search);
         add(top,BorderLayout.NORTH);
         cards.setLayout(new BoxLayout(cards,BoxLayout.Y_AXIS));cards.setBackground(BG);cards.setBorder(new EmptyBorder(10,7,12,7));JScrollPane scroll=new JScrollPane(cards);scroll.setBorder(null);scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);scroll.getViewport().setBackground(BG);scroll.getVerticalScrollBar().setUI(new TrackerScrollBarUI());scroll.getVerticalScrollBar().setPreferredSize(new Dimension(8,0));scroll.getVerticalScrollBar().setUnitIncrement(16);add(scroll,BorderLayout.CENTER);
@@ -60,7 +59,27 @@ final class TrackerPanel extends PluginPanel {
         @Override protected void paintComponent(Graphics graphics){Graphics2D g=(Graphics2D)graphics.create();try{ButtonModel model=getModel();g.setColor(model.isSelected()?TAB_IDLE:model.isEnabled()&&model.isRollover()?TAB_HOVER:TAB_IDLE);g.fillRect(0,0,getWidth(),getHeight());g.setColor(TAB_BORDER);g.drawRect(0,0,getWidth()-1,getHeight()-1);if(model.isSelected()){g.setColor(GOLD);g.fillRect(1,getHeight()-2,Math.max(0,getWidth()-2),1);}}finally{g.dispose();}super.paintComponent(graphics);}
     }
     void showData(Ledger.Data d,Ledger.Sample s,Ledger.Stats active,String msg,long token){showData(d,s,active,msg,token,null);}
-    void showData(Ledger.Data d,Ledger.Sample s,Ledger.Stats active,String msg,long token,Long rate){if(this.token!=token){expanded.clear();expanded.add("@current");lastSignature="";}if(!Objects.equals(sample==null?null:sample.key,s==null?null:s.key)||!Objects.equals(sample==null?null:sample.name,s==null?null:s.name))expanded.remove("@overviewMonster");this.token=token;data=d;sample=s;this.active=active;killRate=rate;status=msg;String sig=rate+"|"+msg+"|"+(d==null?"":plugin.serializeData(d))+"|"+(s==null?"":s.key+":"+s.name+":"+s.remaining+":"+s.total+":"+s.points+":"+s.normal);if(!sig.equals(lastSignature)){lastSignature=sig;render();}}
+    void showData(Ledger.Data data, Ledger.Sample sample, Ledger.Stats active, String message, long token, Long rate) {
+        if (token < this.token) return;
+        if (this.token != token) expanded.clear();
+        else if (message != null && message.equals(status)) return;
+
+        if (this.sample == null || sample == null || !this.sample.sameTask(sample))
+            expanded.remove("@overviewMonster");
+        this.token = token;
+        this.data = data;
+        this.sample = sample;
+        this.active = active;
+        killRate = rate;
+        status = message;
+        render();
+    }
+
+    void showRate(long token, Long rate) {
+        if (this.token != token || data == null) return;
+        killRate = rate;
+        if (rateValue != null) rateValue.setText(rate == null ? "—" : fmt(rate));
+    }
     private static Icon titleIcon(){
         final String[] pixels={
             ".......##.......",
@@ -105,19 +124,45 @@ final class TrackerPanel extends PluginPanel {
     static void alignCardContents(JPanel card){for(Component child:card.getComponents())if(child instanceof JComponent)((JComponent)child).setAlignmentX(Component.LEFT_ALIGNMENT);}
     private void addCard(JPanel c){alignCardContents(c);c.setMaximumSize(new Dimension(Integer.MAX_VALUE,c.getPreferredSize().height));cards.add(c);cards.add(Box.createVerticalStrut(8));}
     private void header(JPanel c,String title,String key){header(c,title,key,TEXT);}
-    private void header(JPanel c,String title,String key,Color color){JPanel h=new JPanel(new BorderLayout(5,0));h.setOpaque(false);JLabel l=label(title,color,true);if(key!=null)l.setIcon(slayerIcon);h.add(l,BorderLayout.CENTER);if(key!=null){JButton b=new JButton("−");b.setFont(FontManager.getRunescapeFont());b.setMargin(new Insets(0,0,0,0));b.setPreferredSize(new Dimension(20,20));b.setToolTipText(expanded.contains(key)?"Collapse":"Expand");b.addActionListener(e->{if(!expanded.add(key))expanded.remove(key);render();});JPanel control=new JPanel(new GridBagLayout());control.setOpaque(false);control.add(b);h.add(control,BorderLayout.EAST);}c.add(h);c.add(Box.createVerticalStrut(6));}
+    private void header(JPanel c,String title,String key,Color color){JPanel h=new JPanel(new BorderLayout(5,0));h.setOpaque(false);JLabel l=label(title,color,true);if(key!=null)l.setIcon(slayerIcon);h.add(l,BorderLayout.CENTER);if(key!=null){JButton b=new JButton(expanded.contains(key)?"−":"+");b.setFont(FontManager.getRunescapeFont());b.setMargin(new Insets(0,0,0,0));b.setPreferredSize(new Dimension(20,20));b.setToolTipText(expanded.contains(key)?"Collapse":"Expand");b.addActionListener(e->{if(!expanded.add(key))expanded.remove(key);render();});JPanel control=new JPanel(new GridBagLayout());control.setOpaque(false);control.add(b);h.add(control,BorderLayout.EAST);}c.add(h);c.add(Box.createVerticalStrut(6));}
     private static String fmt(long n){return String.format(Locale.US,"%,d",n);}
     private static String title(String s){StringBuilder b=new StringBuilder();for(String w:s.split(" ")){if(w.isEmpty())continue;if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
     private static void row(JPanel c,String name,long n){row(c,name,fmt(n));}
     private static JPanel row(JPanel c,String name,String value){JPanel r=new JPanel(new BorderLayout(4,0));r.setOpaque(false);r.add(label(name,MUTED,false),BorderLayout.WEST);r.add(label(value,TEXT,false),BorderLayout.EAST);c.add(r);c.add(Box.createVerticalStrut(5));return r;}
     private static void killRow(JPanel c,String label,long count){JPanel r=row(c,label,fmt(count));String tip=KILL_TOOLTIP;r.setToolTipText(tip);for(Component child:r.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(tip);}
-    private void rateRow(JPanel c){JPanel r=row(c,"Kills/hour:",killRate==null?"—":fmt(killRate));String tip="Estimated monster kills per active hour; pauses after the configured timeout.";r.setToolTipText(tip);for(Component child:r.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(tip);}
+    private void rateRow(JPanel c) {
+        JPanel row = row(c, "Kills/hour:", killRate == null ? "—" : fmt(killRate));
+        rateValue = (JLabel) ((BorderLayout) row.getLayout()).getLayoutComponent(BorderLayout.EAST);
+        String tip = "Estimated monster kills per active hour. Pauses after the configured timeout.";
+        row.setToolTipText(tip);
+        for (Component child : row.getComponents())
+            if (child instanceof JComponent) ((JComponent) child).setToolTipText(tip);
+    }
     private static void divider(JPanel c){JSeparator s=new JSeparator();s.setForeground(LINE);s.setMaximumSize(new Dimension(Integer.MAX_VALUE,1));c.add(s);c.add(Box.createVerticalStrut(5));}
-    private void render(){cards.removeAll();boolean enabled=data!=null;boolean loggedOut=!enabled&&(status==null||"Waiting for login".equals(status));if(loggedOut){selectedTab="Overview";selectedSubTab="Log";tabs.get("Overview").setSelected(true);subTabs.get("Log").setSelected(true);}tabs.get("Task Log").setEnabled(!loggedOut);subTabs.values().forEach(button->button.setEnabled(!loggedOut));boolean taskLog="Task Log".equals(selectedTab),log=taskLog&&"Log".equals(selectedSubTab);subTabBar.setVisible(taskLog&&!loggedOut);logControls.setVisible(log&&!loggedOut);searchGap.setVisible(log&&!loggedOut);search.setVisible(log&&!loggedOut);sortLabel.setVisible(log&&!loggedOut);sort.setVisible(log&&!loggedOut);if(!enabled){if(loggedOut){JLabel message=label("Log in to view Slayer Tracker.",MUTED,false);message.setAlignmentX(Component.LEFT_ALIGNMENT);cards.add(message);}else{JPanel c=card();header(c,status,null);addCard(c);}}else if(!taskLog)overview();else if(log)monsters();else history();cards.revalidate();cards.repaint();}
-    private void overview(){JPanel s=card();header(s,"Slayer Statistics",null,GOLD);s.add(Box.createVerticalStrut(4));header(s,"Points",null);row(s,"Current Points:",sample==null?"—":fmt(sample.points));JPanel earned=row(s,"Points Earned:",fmt(data.earned));String earnedTip="Positive net point changes observed while Slayer Tracker was active; not a lifetime total.";earned.setToolTipText(earnedTip);for(Component child:earned.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(earnedTip);row(s,"Points Spent:",data.spent);s.add(Box.createVerticalStrut(4));header(s,"Tasks",null);row(s,"Task Streak:",sample==null?"—":fmt(sample.normal));JPanel completed=row(s,"Tasks Completed:",fmt(data.completed));String completedTip="Completions observed while Slayer Tracker was active; this is not your task streak.";completed.setToolTipText(completedTip);for(Component child:completed.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(completedTip);killRow(s,"Tasks Kill Total:",data.tasks.values().stream().mapToLong(a->a.kills).sum());addCard(s);
+    private void render(){rateValue=null;cards.removeAll();boolean enabled=data!=null;boolean loggedOut=!enabled&&(status==null||"Waiting for login".equals(status));if(loggedOut){selectedTab="Overview";selectedSubTab="Log";tabs.get("Overview").setSelected(true);subTabs.get("Log").setSelected(true);}tabs.get("Task Log").setEnabled(!loggedOut);subTabs.values().forEach(button->button.setEnabled(!loggedOut));boolean taskLog="Task Log".equals(selectedTab),log=taskLog&&"Log".equals(selectedSubTab);subTabBar.setVisible(taskLog&&!loggedOut);logControls.setVisible(log&&!loggedOut);searchGap.setVisible(log&&!loggedOut);search.setVisible(log&&!loggedOut);sortLabel.setVisible(log&&!loggedOut);sort.setVisible(log&&!loggedOut);if(!enabled){if(loggedOut){JLabel message=label("Log in to view Slayer Tracker.",MUTED,false);message.setAlignmentX(Component.LEFT_ALIGNMENT);cards.add(message);}else{JPanel c=card();header(c,status,null);addCard(c);}}else if(!taskLog)overview();else if(log)monsters();else history();cards.revalidate();cards.repaint();}
+    private void overview(){JPanel s=card();header(s,"Slayer Statistics",null,GOLD);s.add(Box.createVerticalStrut(4));header(s,"Points",null);row(s,"Current Points:",sample==null?"—":fmt(sample.points));JPanel earned=row(s,"Points Earned:",fmt(data.earned));String earnedTip="Positive net point changes observed while Slayer Tracker was active; not a lifetime total.";earned.setToolTipText(earnedTip);for(Component child:earned.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(earnedTip);row(s,"Points Spent:",data.spent);s.add(Box.createVerticalStrut(4));header(s,"Tasks",null);row(s,"Task Streak:",sample==null?"—":fmt(sample.streak()));JPanel completed=row(s,"Tasks Completed:",fmt(data.completed));String completedTip="Completions observed while Slayer Tracker was active; this is not your task streak.";completed.setToolTipText(completedTip);for(Component child:completed.getComponents())if(child instanceof JComponent)((JComponent)child).setToolTipText(completedTip);killRow(s,"Tasks Kill Total:",data.tasks.values().stream().mapToLong(a->a.kills).sum());addCard(s);
         JPanel c=card();header(c,"Current Task",null,GOLD);if(sample!=null&&sample.active()){JLabel creature=label(title(sample.name),TEXT,true);creature.setIcon(slayerIcon);creature.setHorizontalAlignment(SwingConstants.LEFT);creature.setAlignmentX(Component.LEFT_ALIGNMENT);creature.setMaximumSize(new Dimension(Integer.MAX_VALUE,creature.getPreferredSize().height));c.add(creature);c.add(Box.createVerticalStrut(9));if(sample.total>0&&sample.remaining<=sample.total){int p=(int)(1000L*(sample.total-sample.remaining)/sample.total);row(c,"Task Progress:",String.format(Locale.US,"%.1f%%",p/10d));JProgressBar b=new JProgressBar(0,1000);b.setUI(new BasicProgressBarUI());b.setValue(p);b.setForeground(new Color(230,180,79));b.setBackground(new Color(23,20,15));b.setBorderPainted(false);b.setPreferredSize(new Dimension(200,10));b.setMaximumSize(new Dimension(Integer.MAX_VALUE,10));c.add(b);c.add(Box.createVerticalStrut(5));}row(c,"Start Kills:",sample.total>0?fmt(sample.total):"—");row(c,"Kills Left:",sample.remaining);rateRow(c);if(active!=null){row(c,"Slayer XP:",active.xp);}}else c.add(label("No active assignment.",MUTED,false));addCard(c);if(sample!=null&&sample.active())addCard(monsterCard(sample.name,data.tasks.getOrDefault(sample.name,new Ledger.Stats()),"@overviewMonster",true));}
     private void monsters(){List<Map.Entry<String,Ledger.Stats>> list=new ArrayList<>(data.tasks.entrySet());String q=MonsterNames.normal(search.getText());list.removeIf(e->!e.getKey().contains(q));if(list.isEmpty()){emptyState(data.tasks.isEmpty()?"No assignments tracked yet.":"No matching assignments");return;}Comparator<Map.Entry<String,Ledger.Stats>> cmp=Map.Entry.comparingByKey();String by=(String)sort.getSelectedItem();if(!"Name".equals(by))cmp=Comparator.<Map.Entry<String,Ledger.Stats>>comparingLong(e->"Tasks".equals(by)?e.getValue().completed:"Points".equals(by)?e.getValue().points:e.getValue().kills).reversed().thenComparing(Map.Entry.comparingByKey());list.sort(cmp);for(Map.Entry<String,Ledger.Stats> e:list)addCard(monsterCard(e.getKey(),e.getValue(),e.getKey(),false));}
     private JPanel monsterCard(String name,Ledger.Stats s,String key,boolean showEmpty){JPanel c=card();if(showEmpty)header(c,"Task Log",null,GOLD);header(c,title(name),key);c.add(label("Tasks Completed: "+fmt(s.completed),GOLD,true));c.add(Box.createVerticalStrut(5));killRow(c,"Task Kills:",s.kills);if(expanded.contains(key)){row(c,"Points Earned:",s.points);row(c,"Slayer XP:",s.xp);JLabel individualKills=label("Individual Kills",GOLD,true);individualKills.setToolTipText(KILL_TOOLTIP);c.add(individualKills);c.add(Box.createVerticalStrut(5));if(showEmpty&&s.monsters.isEmpty())c.add(label("No individual kills tracked yet.",MUTED,false));else s.monsters.forEach((n,k)->row(c,title(n)+":",k));}return c;}
     private void emptyState(String message){JPanel c=card();c.add(label(message,MUTED,false));addCard(c);}
-    private void history(){List<Ledger.Record> completed=new ArrayList<>();for(Ledger.Record r:data.history)if("Completed".equals(r.result))completed.add(r);int size=completed.size();if(size==0){emptyState("No completed tasks yet.");return;}for(int i=size-1;i>=Math.max(0,size-100);i--){Ledger.Record r=completed.get(i);JPanel c=card();header(c,title(r.task),null,GOLD);killRow(c,"Kills:",r.kills);row(c,"Points Earned:",r.points);row(c,"Slayer XP:",r.xp);addCard(c);}if(size>100){JPanel c=card();c.add(label("Showing latest 100 records",MUTED,false));addCard(c);}}
+    private void history() {
+        int shown = 0;
+        for (int i = data.history.size() - 1; i >= 0 && shown < Ledger.HISTORY_LIMIT; i--) {
+            Ledger.Record record = data.history.get(i);
+            if (!"Completed".equals(record.result)) continue;
+            JPanel card = card();
+            header(card, title(record.task), null, GOLD);
+            killRow(card, "Kills:", record.kills);
+            row(card, "Points Earned:", record.points);
+            row(card, "Slayer XP:", record.xp);
+            addCard(card);
+            shown++;
+        }
+        if (shown == 0) emptyState("No completed tasks yet.");
+        else if (data.completed - data.unassignedCompleted > shown) {
+            JPanel card = card();
+            card.add(label("Showing latest " + shown + " records", MUTED, false));
+            addCard(card);
+        }
+    }
 }

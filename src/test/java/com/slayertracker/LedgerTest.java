@@ -9,8 +9,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LedgerTest {
     @Test void pluginInformationTogglesAndStaysOpenAcrossTabs() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
-            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
-            TrackerPanel panel=new TrackerPanel(plugin,null);
+            TrackerPanel panel=new TrackerPanel(null);
             javax.swing.JButton info=findInfoButton(panel);
             assertNotNull(info);info.doClick();
             javax.swing.JLabel version=findLabel(panel,"Version: "+SlayerTrackerConfig.VERSION);
@@ -26,8 +25,7 @@ class LedgerTest {
     private static javax.swing.JLabel findLabel(java.awt.Container parent,String text){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel)c).getText()))return (javax.swing.JLabel)c;if(c instanceof java.awt.Container){javax.swing.JLabel found=findLabel((java.awt.Container)c,text);if(found!=null)return found;}}return null;}
     @Test void taskLogSubtabsShowTheirOwnContentAndPreserveSearch() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
-            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
-            TrackerPanel panel=new TrackerPanel(plugin,null);Ledger.Data data=new Ledger.Data();data.stats("bears");data.stats("wolves");data.history.add(new Ledger.Record("bears","Completed",new Ledger.Stats()));
+            TrackerPanel panel=new TrackerPanel(null);Ledger.Data data=new Ledger.Data();data.stats("bears");data.stats("wolves");data.history.add(new Ledger.Record("bears","Completed",new Ledger.Stats()));
             panel.showData(data,sample("bears",5,0,0,0,0,0),new Ledger.Stats(),null,1);
             findTab(panel,"Task Log").doClick();javax.swing.JTextField search=findSearch(panel);assertTrue(search.isVisible());search.setText("wolves");assertTrue(hasLabel(panel,"Wolves"));assertFalse(hasLabel(panel,"Bears"));
             findTab(panel,"Recent Tasks").doClick();assertFalse(search.isVisible());assertTrue(hasLabel(panel,"Bears"));assertFalse(hasLabel(panel,"Wolves"));
@@ -37,14 +35,15 @@ class LedgerTest {
     private static javax.swing.JTextField findSearch(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JTextField)return (javax.swing.JTextField)c;if(c instanceof java.awt.Container){javax.swing.JTextField found=findSearch((java.awt.Container)c);if(found!=null)return found;}}return null;}
     @Test void overviewShowsCurrentAssignmentTotalsAndResetsExpansion() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
-            SlayerTrackerPlugin plugin=new SlayerTrackerPlugin(){@Override String serializeData(Ledger.Data data){return new Gson().toJson(data);}};
-            TrackerPanel panel=new TrackerPanel(plugin,null);
+            TrackerPanel panel=new TrackerPanel(null);
             Ledger.Data data=new Ledger.Data();Ledger.Stats bears=data.stats("bears");bears.completed=3;bears.kills=1;bears.monsters.put("grizzly bear",1L);
             Ledger.Sample task=sample("bears",10,100,1000,5,0,0);
             panel.showData(data,task,new Ledger.Stats(),null,1);
             assertTrue(hasLabel(panel,"Kills/hour:"));assertTrue(hasLabel(panel,"Kills Left:"));assertTrue(hasLabel(panel,"Slayer XP:"));
             assertTrue(hasLabel(panel,"Tasks Completed: 3"));assertFalse(hasLabel(panel,"Individual Kills"));
+            assertEquals("+", findCardButton(panel, "Bears").getText());
             findCardButton(panel,"Bears").doClick();assertTrue(hasLabel(panel,"Grizzly Bear:"));
+            assertEquals("−", findCardButton(panel, "Bears").getText());
             findTab(panel,"Task Log").doClick();assertFalse(hasLabel(panel,"Individual Kills"));
             findTab(panel,"Overview").doClick();assertTrue(hasLabel(panel,"Individual Kills"));
             panel.showData(data,sample("wolves",20,100,1000,5,0,0),new Ledger.Stats(),null,1);
@@ -54,13 +53,31 @@ class LedgerTest {
             assertFalse(hasLabel(panel,"No individual kills tracked yet."));assertTrue(hasLabel(panel,"No active assignment."));assertFalse(hasLabel(panel,"Kills/hour:"));assertFalse(hasLabel(panel,"Kills Left:"));
         });
     }
+    @Test void overviewUsesMasterStreakAndRefreshesOnlyRate() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            TrackerPanel panel = new TrackerPanel(null);
+            Ledger.Data data = new Ledger.Data();
+            for (int master : new int[]{7, 10, 3}) {
+                Ledger.Sample task = new Ledger.Sample("bears", "bears", 5, 8, 20, 1000, 112, 123, 134, master);
+                panel.showData(data, task, new Ledger.Stats(), null, 1, 321L);
+                String streak = master == 7 ? "123" : master == 10 ? "134" : "112";
+                assertTrue(hasLabel(panel, streak));
+                javax.swing.JLabel rate = findLabel(panel, "321");
+                panel.showRate(1, 322L);
+                assertSame(rate, findLabel(panel, "322"));
+                panel.showRate(0, 323L);
+                assertEquals("322", rate.getText());
+            }
+        });
+    }
+
     private static boolean hasLabel(java.awt.Container parent,String text){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel)c).getText()))return true;if(c instanceof java.awt.Container && hasLabel((java.awt.Container)c,text))return true;}return false;}
     private static javax.swing.JButton findCardButton(java.awt.Container parent,String title){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JPanel && hasDirectHeader((javax.swing.JPanel)c,title)){for(java.awt.Component child:((javax.swing.JPanel)c).getComponents())if(child instanceof java.awt.Container){javax.swing.JButton button=findButton((java.awt.Container)child);if(button!=null)return button;}}if(c instanceof java.awt.Container){javax.swing.JButton button=findCardButton((java.awt.Container)c,title);if(button!=null)return button;}}return null;}
     private static boolean hasDirectHeader(javax.swing.JPanel panel,String title){if(!(panel.getLayout() instanceof java.awt.BorderLayout))return false;for(java.awt.Component child:panel.getComponents())if(child instanceof javax.swing.JLabel && title.equals(((javax.swing.JLabel)child).getText()))return true;return false;}
     private static javax.swing.JButton findButton(java.awt.Container parent){for(java.awt.Component c:parent.getComponents()){if(c instanceof javax.swing.JButton)return (javax.swing.JButton)c;if(c instanceof java.awt.Container){javax.swing.JButton button=findButton((java.awt.Container)c);if(button!=null)return button;}}return null;}
     @Test void loggedOutTabsReturnToOverviewAndDisableNavigation() throws Exception {
         javax.swing.SwingUtilities.invokeAndWait(()->{
-            TrackerPanel panel=new TrackerPanel(null,null);
+            TrackerPanel panel=new TrackerPanel(null);
             javax.swing.JToggleButton overview=findTab(panel,"Overview");
             javax.swing.JToggleButton monsters=findTab(panel,"Task Log");
             javax.swing.JToggleButton history=findTab(panel,"Recent Tasks");

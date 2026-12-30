@@ -2,112 +2,368 @@ package com.slayertracker;
 
 import java.util.*;
 
-/** No RuneLite or UI dependencies. All mutations on the client thread. */
+/** Mutated only on the client thread. */
 final class Ledger {
     static final int VERSION = 1;
+    static final int HISTORY_LIMIT = 100;
+    static final int WINDOW = 3;
+
     static final class Stats {
         long assigned, completed, skipped, xp, points, kills;
         Map<String, Long> monsters = new TreeMap<>();
-        void kill(String name) { kills++; monsters.merge(name, 1L, Long::sum); }
+
+        void kill(String name) {
+            kills = Math.incrementExact(kills);
+            monsters.merge(name, 1L, Math::addExact);
+        }
+
+        Stats copy() {
+            Stats copy = new Stats();
+            copy.assigned = assigned;
+            copy.completed = completed;
+            copy.skipped = skipped;
+            copy.xp = xp;
+            copy.points = points;
+            copy.kills = kills;
+            copy.monsters.putAll(monsters);
+            return copy;
+        }
+
+        void validate() {
+            if (monsters == null || assigned < 0 || completed < 0 || skipped < 0 || xp < 0 || points < 0 || kills < 0)
+                throw new IllegalArgumentException("Invalid task statistics");
+            long sum = 0;
+            for (Map.Entry<String, Long> entry : monsters.entrySet()) {
+                if (entry.getKey() == null || entry.getKey().isBlank() || entry.getValue() == null || entry.getValue() < 0)
+                    throw new IllegalArgumentException("Invalid kills");
+                sum = Math.addExact(sum, entry.getValue());
+            }
+            if (sum != kills) throw new IllegalArgumentException("Kill total mismatch");
+        }
     }
+
     static final class Record {
         String task, result;
         long kills, xp, points;
+
         Record() {}
         Record(String task, String result, Stats delta) {
-            this.task=task; this.result=result; kills=delta.kills; xp=delta.xp; points=delta.points;
+            this.task = task;
+            this.result = result;
+            update(delta);
+        }
+
+        void update(Stats delta) {
+            kills = delta.kills;
+            xp = delta.xp;
+            points = delta.points;
+        }
+
+        Record copy() {
+            Record copy = new Record();
+            copy.task = task;
+            copy.result = result;
+            copy.kills = kills;
+            copy.xp = xp;
+            copy.points = points;
+            return copy;
         }
     }
+
     static final class Progress {
         String key, name;
         Stats stats;
-        Progress(Sample sample,Stats stats){this.key=sample.key;this.name=sample.name;this.stats=stats;}
+
+        Progress(Sample sample, Stats stats) {
+            key = sample.key;
+            name = sample.name;
+            this.stats = stats;
+        }
     }
+
     static final class Data {
         int version = VERSION;
         long earned, spent, completed, unassignedCompleted;
         Map<String, Stats> tasks = new TreeMap<>();
         List<Record> history = new ArrayList<>();
         Progress current, pending;
+
         Stats stats(String name) { return tasks.computeIfAbsent(name, k -> new Stats()); }
-        void validate() {
-            if(version!=VERSION || earned<0 || spent<0 || completed<0 || unassignedCompleted<0 || tasks==null || history==null) throw new IllegalArgumentException("Invalid ledger");
-            for (Map.Entry<String, Stats> e: tasks.entrySet()) {
-                Stats s=e.getValue();
-                if(e.getKey()==null || e.getKey().isBlank() || s==null || s.monsters==null || s.assigned<0 || s.completed<0 || s.skipped<0 || s.xp<0 || s.points<0 || s.kills<0) throw new IllegalArgumentException("Invalid task statistics");
-                long n=0; for(Map.Entry<String,Long> m:s.monsters.entrySet()) { if(m.getKey()==null || m.getKey().isBlank() || m.getValue()==null || m.getValue()<0) throw new IllegalArgumentException("Invalid kills"); n=Math.addExact(n,m.getValue()); }
-                if(n!=s.kills) throw new IllegalArgumentException("Kill total mismatch");
+
+        // Preserve legacy skip records. No new ones are created.
+        boolean trimHistory() {
+            if (history.size() <= HISTORY_LIMIT) return false;
+            int count = 0;
+            for (int i = history.size() - 1; i >= 0; i--) {
+                if ("Completed".equals(history.get(i).result) && ++count == HISTORY_LIMIT) {
+                    return history.subList(0, i).removeIf(r -> "Completed".equals(r.result));
+                }
             }
-            for(Record r:history) if(r==null || r.task==null || r.task.isBlank() || !Arrays.asList("Completed","Skipped").contains(r.result) || r.kills<0 || r.xp<0 || r.points<0) throw new IllegalArgumentException("Invalid history");
-            validateProgress(current);validateProgress(pending);
+            return false;
         }
-        private void validateProgress(Progress p){if(p==null)return;if(p.key==null||p.key.isBlank()||p.name==null||p.name.isBlank()||p.stats==null)throw new IllegalArgumentException("Invalid task progress");Data check=new Data();check.tasks.put(p.name,p.stats);check.validate();}
+
+        Data sidebarCopy() {
+            Data copy = new Data();
+            copy.earned = earned;
+            copy.spent = spent;
+            copy.completed = completed;
+            copy.unassignedCompleted = unassignedCompleted;
+            tasks.forEach((name, stats) -> copy.tasks.put(name, stats.copy()));
+            for (Record record : history) {
+                if ("Completed".equals(record.result)) copy.history.add(record.copy());
+            }
+            return copy;
+        }
+
+        void validate() {
+            if (version != VERSION || earned < 0 || spent < 0 || completed < 0 || unassignedCompleted < 0
+                || tasks == null || history == null)
+                throw new IllegalArgumentException("Invalid ledger");
+
+            long total = unassignedCompleted;
+            long rewards = 0;
+            for (Map.Entry<String, Stats> entry : tasks.entrySet()) {
+                Stats stats = entry.getValue();
+                if (entry.getKey() == null || entry.getKey().isBlank() || stats == null)
+                    throw new IllegalArgumentException("Invalid task");
+                stats.validate();
+                total = Math.addExact(total, stats.completed);
+                rewards = Math.addExact(rewards, stats.points);
+            }
+            if (total != completed || rewards > earned)
+                throw new IllegalArgumentException("Inconsistent task totals");
+
+            Map<String, Stats> seen = new HashMap<>();
+            for (Record record : history) {
+                if (record == null || record.task == null || record.task.isBlank()
+                    || (!"Completed".equals(record.result) && !"Skipped".equals(record.result))
+                    || record.kills < 0 || record.xp < 0 || record.points < 0)
+                    throw new IllegalArgumentException("Invalid history");
+                if ("Completed".equals(record.result)) {
+                    Stats stats = tasks.get(record.task);
+                    Stats subtotal = seen.computeIfAbsent(record.task, k -> new Stats());
+                    subtotal.completed++;
+                    subtotal.kills = Math.addExact(subtotal.kills, record.kills);
+                    subtotal.xp = Math.addExact(subtotal.xp, record.xp);
+                    subtotal.points = Math.addExact(subtotal.points, record.points);
+                    if (stats == null || subtotal.completed > stats.completed || subtotal.kills > stats.kills
+                        || subtotal.xp > stats.xp || subtotal.points > stats.points)
+                        throw new IllegalArgumentException("History exceeds task totals");
+                }
+            }
+            validateProgress(current);
+            validateProgress(pending);
+        }
+
+        private void validateProgress(Progress p) {
+            if (p == null) return;
+            if (p.key == null || p.key.isBlank() || p.name == null || p.name.isBlank() || p.stats == null)
+                throw new IllegalArgumentException("Invalid task progress");
+            p.stats.validate();
+        }
     }
+
     static final class Sample {
-        final String key, name; final int remaining, total, points, xp, normal, wild, mortimer;
-        Sample(String key,String name,int remaining,int total,int points,int xp,int normal,int wild,int mortimer) {
-            this.key=remaining>0?key:""; this.name=remaining>0?name:""; this.remaining=remaining; this.total=total; this.points=points; this.xp=xp; this.normal=normal; this.wild=wild; this.mortimer=mortimer;
+        private static final int KRYSTILIA = 7, MORTIMER = 10;
+        final String key, name;
+        final int remaining, total, points, xp, normal, wild, mortimer, master;
+
+        Sample(String key, String name, int remaining, int total, int points, int xp, int normal, int wild, int mortimer) {
+            this(key, name, remaining, total, points, xp, normal, wild, mortimer, 0);
         }
-        boolean active(){return remaining>0 && !name.isBlank();}
+
+        Sample(String key, String name, int remaining, int total, int points, int xp, int normal, int wild, int mortimer, int master) {
+            this.key = remaining > 0 ? key : "";
+            this.name = remaining > 0 ? name : "";
+            this.remaining = remaining;
+            this.total = total;
+            this.points = points;
+            this.xp = xp;
+            this.normal = normal;
+            this.wild = wild;
+            this.mortimer = mortimer;
+            this.master = master;
+        }
+
+        boolean active() { return remaining > 0 && !name.isBlank(); }
+        int streak() { return master == KRYSTILIA ? wild : master == MORTIMER ? mortimer : normal; }
+        boolean sameTask(Sample other) {
+            return active() && other.active() && key.equals(other.key) && name.equals(other.name);
+        }
+
+        boolean startsAnotherTask(Sample old) {
+            return active() && (!sameTask(old) || remaining > old.remaining);
+        }
+
+        int completionsSince(Sample old) {
+            return Math.max(0, normal - old.normal) + Math.max(0, wild - old.wild) + Math.max(0, mortimer - old.mortimer);
+        }
     }
+
+    // Keep the last task briefly so a late reward, XP drop or death can amend the
+    // same record. Never resume this inference across profiles or data gaps.
+    private static final class Ending {
+        final Sample task;
+        final Stats stats;
+        final long tick;
+        Record record;
+        int reward;
+        long waitingXp;
+        boolean xpApplied;
+        boolean killApplied;
+
+        Ending(Sample task, Stats stats, long tick) {
+            this.task = task;
+            this.stats = stats;
+            this.tick = tick;
+        }
+    }
+
     final Data data;
     Sample previous;
     Stats active = new Stats();
-    private Sample ended;
-    private Stats endedStats;
-    private int pendingTicks;
-    Ledger(Data data){this.data=data;}
-    boolean baseline(Sample s){
-        boolean changed=false;
-        if(data.pending!=null){data.pending=null;changed=true;}
-        Progress saved=data.current;
-        if(saved!=null && (!s.active() || !saved.key.equals(s.key) || !saved.name.equals(s.name))){saved=null;changed=true;}
-        previous=s;active=saved==null?new Stats():saved.stats;ended=null;endedStats=null;pendingTicks=0;
-        if(s.active()){if(saved==null){data.current=new Progress(s,active);changed=true;}}else data.current=null;
+    private Ending ending;
+    private long tick;
+    private int earlyReward;
+    private long rewardTick;
+
+    Ledger(Data data) { this.data = data; }
+
+    boolean baseline(Sample s) {
+        boolean changed = data.pending != null;
+        data.pending = null;
+        earlyReward = 0;
+        ending = null;
+        Progress saved = data.current;
+        if (saved != null && (!s.active() || !saved.key.equals(s.key) || !saved.name.equals(s.name))) {
+            saved = null;
+            changed = true;
+        }
+        previous = s;
+        active = saved == null ? new Stats() : saved.stats;
+        if (s.active() && saved == null) {
+            data.current = new Progress(s, active);
+            changed = true;
+        } else {
+            data.current = saved;
+        }
         return changed;
     }
-    private void clearEnded(){ended=null;endedStats=null;pendingTicks=0;}
-    private void finish(String result){
-        if(ended==null)return;
-        Stats s=data.stats(ended.name);
-        if(result.equals("Completed"))s.completed++;
-        data.history.add(new Record(ended.name,result,endedStats));
-        clearEnded();
+
+    Sample evidenceTask() {
+        if (ending != null) return ending.killApplied ? null : ending.task;
+        return previous != null && previous.active() ? previous : null;
     }
-    boolean update(Sample now,List<String> candidates){
-        if(previous==null)return baseline(now);
-        Sample old=previous;
-        int pointDelta=now.points-old.points;
-        long xp=Math.max(0,now.xp-old.xp);
-        int completions=Math.max(0,now.normal-old.normal)+Math.max(0,now.wild-old.wild)+Math.max(0,now.mortimer-old.mortimer);
-        boolean changed=pointDelta!=0 || completions>0;
-        boolean same=old.active() && now.active() && old.key.equals(now.key);
-        boolean transition=old.active() && (!same || (completions>0 && ended==null));
-        if(pointDelta>0)data.earned+=pointDelta; else if(pointDelta<0)data.spent-=pointDelta;
-        if(completions>0)data.completed+=completions;
-        if(old.active()){
-            Stats s=data.stats(old.name);
-            s.xp+=xp; active.xp+=xp;
-            // Candidates have already been evaluated by KillEvidence.
-            for(String name:candidates){s.kill(name);active.kill(name);changed=true;}
-            changed|=xp>0;
+
+    private void addKills(String name, Stats stats, List<String> candidates) {
+        for (String monster : candidates) {
+            data.stats(name).kill(monster);
+            stats.kill(monster);
         }
-        if(transition){
-            clearEnded();ended=old;endedStats=active;pendingTicks=3;active=new Stats();changed=true;
+    }
+
+    private void addXp(String name, Stats stats, long xp) {
+        Stats total = data.stats(name);
+        total.xp = Math.addExact(total.xp, xp);
+        stats.xp = Math.addExact(stats.xp, xp);
+    }
+
+    private boolean reconcile(int completions, int points, long xp, List<String> candidates) {
+        Ending end = ending;
+        boolean changed = false;
+        if (!end.killApplied && !candidates.isEmpty()) {
+            addKills(end.task.name, end.stats, candidates);
+            end.killApplied = true;
+            changed = true;
         }
-        if(now.active() && (!old.active() || transition)){
-            data.stats(now.name);changed=true;
+        // XP can precede the death event. Hold one drop without applying it
+        // until a matching death or a new completion confirms it.
+        if (!end.xpApplied && end.waitingXp == 0 && xp > 0) end.waitingXp = xp;
+        if (end.record == null && completions == 1) {
+            data.stats(end.task.name).completed++;
+            end.record = new Record(end.task.name, "Completed", end.stats);
+            data.history.add(end.record);
+            data.trimHistory();
+            data.pending = null;
+            changed = true;
         }
-        if(ended!=null){
-            if(completions==1){
-                if(pointDelta>0){data.stats(ended.name).points+=pointDelta;endedStats.points+=pointDelta;}
-                finish("Completed");completions=0;changed=true;
-            } else if(--pendingTicks<=0){clearEnded();changed=true;}
+        // A task disappearing alone can mean a cancellation.
+        if (end.waitingXp > 0 && (end.killApplied || completions == 1)) {
+            addXp(end.task.name, end.stats, end.waitingXp);
+            end.xpApplied = true;
+            end.waitingXp = 0;
+            changed = true;
         }
-        if(completions>0){data.unassignedCompleted+=completions;changed=true;}
-        data.current=now.active()?new Progress(now,active):null;
-        data.pending=ended==null?null:new Progress(ended,endedStats);
-        previous=now;
+        if (points > 0 && end.reward == 0) end.reward = points;
+        if (end.record != null) {
+            if (end.reward > 0 && end.stats.points == 0) {
+                end.stats.points = end.reward;
+                data.stats(end.task.name).points += end.reward;
+                changed = true;
+            }
+            if (changed) end.record.update(end.stats);
+        }
+        return changed;
+    }
+
+    boolean update(Sample now, List<String> candidates) {
+        if (previous == null) return baseline(now);
+        tick++;
+        Sample old = previous;
+        int points = now.points - old.points;
+        long xp = Math.max(0L, (long) now.xp - old.xp);
+        int completions = now.completionsSince(old);
+        boolean changed = points != 0 || completions != 0;
+        if (points > 0) data.earned = Math.addExact(data.earned, points);
+        if (points < 0) data.spent = Math.subtractExact(data.spent, points);
+        data.completed = Math.addExact(data.completed, completions);
+
+        // The streak can advance before the last remaining count disappears.
+        // Do not start a second ending for that same task on the following tick.
+        boolean newTask = now.startsAnotherTask(old);
+        if (ending != null && (tick - ending.tick >= WINDOW || newTask
+            || (ending.record != null && completions > 0))) {
+            changed |= data.pending != null;
+            ending = null;
+            data.pending = null;
+        }
+        if (tick - rewardTick >= WINDOW || points < 0) earlyReward = 0;
+
+        boolean transition = ending == null && old.active() && (!old.sameTask(now) || completions > 0);
+        if (transition) {
+            ending = new Ending(old, active, tick);
+            if (points == 0) ending.reward = earlyReward;
+            earlyReward = 0;
+            active = new Stats();
+            changed = true;
+        } else if (ending == null && old.active()) {
+            if (points > 0) {
+                earlyReward = points;
+                rewardTick = tick;
+            }
+            addKills(old.name, active, candidates);
+            changed |= !candidates.isEmpty();
+            // A credit decrease supports XP even for ambiguous multi-kills.
+            // Credits alone never add individual deaths.
+            if (xp > 0 && (now.remaining < old.remaining || !candidates.isEmpty())) {
+                addXp(old.name, active, xp);
+                changed = true;
+            }
+        }
+
+        if (ending != null) {
+            changed |= reconcile(completions, points, xp, candidates);
+            if (completions == 1) completions = 0;
+            if (newTask || completions > 0) ending = null;
+            data.pending = ending != null && ending.record == null ? new Progress(ending.task, ending.stats) : null;
+        }
+        data.unassignedCompleted = Math.addExact(data.unassignedCompleted, completions);
+        if (now.active() && (!old.active() || transition)) {
+            data.stats(now.name);
+            changed = true;
+        }
+        data.current = now.active() ? new Progress(now, active) : null;
+        previous = now;
         return changed;
     }
 }
